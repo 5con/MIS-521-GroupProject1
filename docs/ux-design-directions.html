@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clearlane — Design direction showcase</title>
+  <style>
+    :root {
+      --crimson: #9e1b32;
+      --crimson-hover: #7c1528;
+      --gray-900: #1a1a1a;
+      --gray-600: #5c5c5c;
+      --gray-200: #e8e8e8;
+      --gray-100: #f4f4f4;
+      --white: #fafafa;
+      --boost: #b45309;
+      --ready: #166534;
+      --pending: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", system-ui, sans-serif;
+      background: #111;
+      color: var(--gray-900);
+    }
+    header.page {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #1a1a1a;
+      color: #eee;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1rem;
+      border-bottom: 1px solid #333;
+    }
+    header.page h1 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    header.page nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    header.page button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid #444;
+      background: #252525;
+      color: #ddd;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+    }
+    header.page button:hover { background: #333; }
+    header.page button[aria-selected="true"] {
+      border-color: var(--crimson);
+      color: #fff;
+      background: #3a1a22;
+    }
+    .hint {
+      font-size: 0.75rem;
+      color: #888;
+      margin-left: auto;
+    }
+    section.direction {
+      display: none;
+      min-height: calc(100vh - 52px);
+      padding: 1.5rem;
+    }
+    section.direction.active { display: block; }
+
+    /* Shared mock chrome */
+    .mock-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+      border-radius: 10px;
+    }
+    .mock-logo {
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+    }
+    .mock-nav { display: flex; gap: 1rem; font-size: 0.9rem; opacity: 0.85; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      border: 1px solid var(--gray-200);
+      transition: box-shadow 0.15s ease, transform 0.15s ease;
+    }
+    .card:hover {
+      box-shadow: 0 8px 28px rgba(0,0,0,0.08);
+      transform: translateY(-2px);
+    }
+    .card h3 { margin: 0 0 0.35rem; font-size: 1.05rem; line-height: 1.25; }
+    .meta { font-size: 0.8rem; color: var(--gray-600); margin-bottom: 0.5rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; }
+    .chip {
+      font-size: 0.7rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--gray-200);
+      background: var(--white);
+    }
+    .chip.organic { border-style: solid; }
+    .chip.boost {
+      border-color: rgba(180, 83, 9, 0.45);
+      color: var(--boost);
+      background: #fffbeb;
+    }
+    .why-btn {
+      font: inherit;
+      font-size: 0.78rem;
+      margin-top: 0.35rem;
+      padding: 0.3rem 0.55rem;
+      border-radius: 8px;
+      border: 1px solid var(--gray-200);
+      background: var(--white);
+      cursor: pointer;
+    }
+    .why-btn:hover { border-color: var(--crimson); color: var(--crimson); }
+    .cta-row { display: flex; justify-content: space-between; align-items: center; margin-top: 0.75rem; }
+    .price { font-weight: 600; font-size: 0.95rem; }
+    .apply {
+      font: inherit;
+      font-size: 0.85rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .apply-primary {
+      background: var(--crimson);
+      color: #fff;
+    }
+    .apply-primary:hover { background: var(--crimson-hover); }
+    .dir-label {
+      max-width: 720px;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      border-left: 4px solid var(--crimson);
+      background: rgba(255,255,255,0.06);
+      color: #e5e5e5;
+    }
+
+    /* Direction skins */
+    #d1 { background: linear-gradient(180deg, #f0f0f0 0%, #e4e4e4 100%); }
+    #d1 .mock-topbar { background: #fff; border: 1px solid var(--gray-200); }
+    #d1 .mock-logo { color: var(--crimson); }
+    #d1 .card { background: #fff; }
+
+    #d2 { background: #fff; }
+    #d2 .mock-topbar { background: var(--gray-900); color: #fff; }
+    #d2 .mock-logo { color: #fff; }
+    #d2 .mock-nav { color: #ccc; }
+    #d2 .card { background: var(--gray-100); border-color: var(--gray-200); }
+
+    #d3 { background: var(--white); }
+    #d3 .mock-topbar {
+      background: #fff;
+      border: 1px solid var(--gray-200);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+    }
+    #d3 .mock-logo { color: var(--gray-900); }
+    #d3 .apply-primary { background: var(--crimson); }
+    #d3 .card { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: none; }
+
+    #d4 { background: #eaeaea; }
+    #d4 .layout { display: grid; grid-template-columns: 220px 1fr; gap: 1rem; }
+    @media (max-width: 800px) { #d4 .layout { grid-template-columns: 1fr; } }
+    #d4 .sidebar {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem;
+      border: 1px solid var(--gray-200);
+      font-size: 0.85rem;
+      align-self: start;
+    }
+    #d4 .mock-topbar { background: #fff; }
+    #d4 .card { background: #fff; }
+
+    #d5 { background: #f6f6f6; }
+    #d5 .mock-topbar {
+      background: var(--crimson);
+      color: #fff;
+      border: none;
+    }
+    #d5 .mock-logo { color: #fff; }
+    #d5 .mock-nav { color: rgba(255,255,255,0.85); }
+    #d5 .card { background: #fff; border: none; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+
+    #d6 { background: #fdfdfd; }
+    #d6 .grid { gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    #d6 .card { padding: 1.35rem 1.4rem; border-radius: 16px; }
+    #d6 .mock-topbar { background: transparent; border: 1px dashed var(--gray-200); }
+  </style>
+</head>
+<body>
+  <header class="page">
+    <h1>Clearlane design directions</h1>
+    <nav id="tabs" aria-label="Directions">
+      <button type="button" data-target="d1" aria-selected="true">1 · Marketplace</button>
+      <button type="button" data-target="d2">2 · Contrast nav</button>
+      <button type="button" data-target="d3">3 · Soft lift</button>
+      <button type="button" data-target="d4">4 · Sidebar browse</button>
+      <button type="button" data-target="d5">5 · Crimson bar</button>
+      <button type="button" data-target="d6">6 · Spacious cards</button>
+    </nav>
+    <span class="hint">Fiverr/Upwork-style cards · crimson accent · no third-party marks</span>
+  </header>
+
+  <section id="d1" class="direction active" aria-label="Direction 1">
+    <p class="dir-label"><strong>D1 — Crimson marketplace (recommended).</strong> Light gray page, white cards, crimson CTA only. Closest to your stated Fiverr/Upwork + Alabama crimson brief.</p>
+    <div class="mock-topbar">
+      <span class="mock-logo">Clearlane</span>
+      <span class="mock-nav">Explore · Post a gig · Messages</span>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <h3>Full‑stack contract — payments dashboard</h3>
+        <p class="meta">NeoFinance · Remote (US)</p>
+        <div class="chips">
+          <span class="chip organic">Organic match</span>
+          <span class="chip">React · Postgres</span>
+        </div>
+        <button type="button" class="why-btn">Why am I seeing this?</button>
+        <div class="cta-row">
+          <span class="price">$85–110/hr</span>
+          <button type="button" class="apply apply-primary">Apply</button>
+        </div>
+      </article>
+      <article class="card">
+        <h3>ML pipeline hardening (MLOps)</h3>
+        <p class="meta">Atlas Labs · Hybrid NYC</p>
+        <div class="chips">
+          <span class="chip boost">Sponsored listing</span>
+          <span class="chip">Python · K8s</span>
+        </div>
+        <button type="button" class="why-btn">Why am I seeing this?</button>
+        <div class="cta-row">
+          <span class="price">$120–150/hr</span>
+          <button type="button" class="apply apply-primary">Apply</button>
+        </div>
+      </article>
+      <article class="card">
+        <h3>Design system + accessibility pass</h3>
+        <p class="meta">LocalShop · Remote</p>
+        <div class="chips">
+          <span class="chip organic">Organic match</span>
+          <span class="chip">Tokens · WCAG</span>
+        </div>
+        <button type="button" class="why-btn">Why am I seeing this?</button>
+        <div class="cta-row">
+          <span class="price">$4.5k fixed</span>
+          <button type="button" class="apply apply-primary">Apply</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="d2" class="direction" aria-label="Direction 2">
+    <p class="dir-label"><strong>D2 — Dark topbar, light body.</strong> Strong separation; crimson pops on white cards. Less “startup gray,” more contrast.</p>
+    <div class="mock-topbar">
+      <span class="mock-logo">Clearlane</span>
+      <span class="mock-nav">Browse · Dashboard · AI&nbsp;off: On</span>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <h3>Staff engineer — edge auth</h3>
+        <p class="meta">GridCo · Remote EU</p>
+        <div class="chips"><span class="chip organic">Organic</span></div>
+        <button type="button" class="why-btn">Why?</button>
+        <div class="cta-row"><span class="price">€700–850/day</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+      <article class="card">
+        <h3>Content API documentation sprint</h3>
+        <p class="meta">Docsy · Remote</p>
+        <div class="chips"><span class="chip boost">Sponsored</span></div>
+        <button type="button" class="why-btn">Why?</button>
+        <div class="cta-row"><span class="price">$3k fixed</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="d3" class="direction" aria-label="Direction 3">
+    <p class="dir-label"><strong>D3 — Soft elevated cards.</strong> Minimal borders, light shadow; logo wordmark in black, crimson reserved for actions.</p>
+    <div class="mock-topbar">
+      <span class="mock-logo" style="color:var(--gray-900)">Clearlane</span>
+      <span class="mock-nav">Discover · Saved</span>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <h3>Senior product engineer</h3>
+        <p class="meta">Candor · SF hybrid</p>
+        <div class="chips"><span class="chip organic">Organic</span></div>
+        <button type="button" class="why-btn">Why shown</button>
+        <div class="cta-row"><span class="price">$160–190k contract</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+      <article class="card">
+        <h3>Brand WebGL microsite</h3>
+        <p class="meta">Studio Norte · Remote</p>
+        <div class="chips"><span class="chip boost">Sponsored</span></div>
+        <button type="button" class="why-btn">Why shown</button>
+        <div class="cta-row"><span class="price">$6k–8k</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="d4" class="direction" aria-label="Direction 4">
+    <p class="dir-label"><strong>D4 — Sidebar browse shell.</strong> Filters/wellness in a left column; cards in main. Useful if taxonomy explodes; watch mobile collapse.</p>
+    <div class="mock-topbar">
+      <span class="mock-logo" style="color:var(--crimson)">Clearlane</span>
+      <span class="mock-nav">Inbox</span>
+    </div>
+    <div class="layout">
+      <aside class="sidebar">
+        <strong>Filters</strong><br /><br />
+        Budget · Skills · Remote<br />
+        AI mode · Boost only<br /><br />
+        <small style="color:var(--gray-600)">Doesn’t replace card discovery — mirrors gig sites with filter rail.</small>
+      </aside>
+      <div class="grid" style="margin:0">
+        <article class="card">
+          <h3>Rust CLI tooling</h3>
+          <p class="meta">ShipSlow · Remote</p>
+          <div class="chips"><span class="chip organic">Organic</span></div>
+          <button type="button" class="why-btn">Why</button>
+          <div class="cta-row"><span class="price">$90/hr</span><button type="button" class="apply apply-primary">Apply</button></div>
+        </article>
+        <article class="card">
+          <h3>Support engineer (EU hours)</h3>
+          <p class="meta">Helpful · Berlin</p>
+          <div class="chips"><span class="chip boost">Sponsored</span></div>
+          <button type="button" class="why-btn">Why</button>
+          <div class="cta-row"><span class="price">€55k</span><button type="button" class="apply apply-primary">Apply</button></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="d5" class="direction" aria-label="Direction 5">
+    <p class="dir-label"><strong>D5 — Crimson app bar.</strong> Bold school color in chrome; cards stay white for readability. Higher energy — monitor contrast on bar links.</p>
+    <div class="mock-topbar">
+      <span class="mock-logo">Clearlane</span>
+      <span class="mock-nav">Explore · Orders · Account</span>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <h3>DevRel workshop series</h3>
+        <p class="meta">API Co · Remote</p>
+        <div class="chips"><span class="chip organic">Organic</span></div>
+        <button type="button" class="why-btn">Why</button>
+        <div class="cta-row"><span class="price">$2.5k / wk</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+      <article class="card">
+        <h3>QA + Playwright suite</h3>
+        <p class="meta">HealthApp · Remote US</p>
+        <div class="chips"><span class="chip boost">Sponsored</span></div>
+        <button type="button" class="why-btn">Why</button>
+        <div class="cta-row"><span class="price">$75/hr</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="d6" class="direction" aria-label="Direction 6">
+    <p class="dir-label"><strong>D6 — Spacious editorial cards.</strong> Larger type, more whitespace — premium feel; fewer cards per row on desktop.</p>
+    <div class="mock-topbar">
+      <span class="mock-logo" style="color:var(--crimson)">Clearlane</span>
+      <span class="mock-nav">Market · Trust center</span>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <h3>Growth engineering — acquisition experiments</h3>
+        <p class="meta">Signal · Remote · High trust employer</p>
+        <div class="chips"><span class="chip organic">Organic match</span></div>
+        <p style="font-size:0.85rem;color:var(--gray-600);margin:0.5rem 0">Short preview copy like a gig teaser — not LinkedIn role wall.</p>
+        <button type="button" class="why-btn">Why am I seeing this?</button>
+        <div class="cta-row"><span class="price">$130–160/hr</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+      <article class="card">
+        <h3>Data contracts + lineage UI</h3>
+        <p class="meta">Ledger · NYC hybrid</p>
+        <div class="chips"><span class="chip boost">Sponsored listing</span></div>
+        <button type="button" class="why-btn">Why am I seeing this?</button>
+        <div class="cta-row"><span class="price">$145/hr</span><button type="button" class="apply apply-primary">Apply</button></div>
+      </article>
+    </div>
+  </section>
+
+  <script>
+    const tabs = document.querySelectorAll("#tabs button");
+    const sections = document.querySelectorAll("section.direction");
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-target");
+        tabs.forEach((b) => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
+        sections.forEach((s) => s.classList.toggle("active", s.id === id));
+      });
+    });
+  </script>
+</body>
+</html>

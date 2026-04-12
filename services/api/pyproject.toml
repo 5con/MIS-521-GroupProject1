@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clearlane-api"
+version = "0.2.0"
+description = "Clearlane trust-first freelance marketplace API"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "alembic>=1.14.1",
+  "argon2-cffi>=23.1.0",
+  "fastapi>=0.116.1",
+  "openai>=1.59.0",
+  "psycopg[binary]>=3.2.9",
+  "pydantic-settings>=2.10.1",
+  "python-multipart>=0.0.20",
+  "scikit-learn>=1.5.0",
+  "sqlalchemy>=2.0.44",
+  "uvicorn[standard]>=0.35.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx>=0.28.1",
+  "pytest>=8.4.2"
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

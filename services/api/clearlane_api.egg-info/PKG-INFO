@@ -1,0 +1,41 @@
+Metadata-Version: 2.4
+Name: clearlane-api
+Version: 0.2.0
+Summary: Clearlane trust-first freelance marketplace API
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: alembic>=1.14.1
+Requires-Dist: argon2-cffi>=23.1.0
+Requires-Dist: fastapi>=0.116.1
+Requires-Dist: openai>=1.59.0
+Requires-Dist: psycopg[binary]>=3.2.9
+Requires-Dist: pydantic-settings>=2.10.1
+Requires-Dist: python-multipart>=0.0.20
+Requires-Dist: scikit-learn>=1.5.0
+Requires-Dist: sqlalchemy>=2.0.44
+Requires-Dist: uvicorn[standard]>=0.35.0
+Provides-Extra: dev
+Requires-Dist: httpx>=0.28.1; extra == "dev"
+Requires-Dist: pytest>=8.4.2; extra == "dev"
+
+# Clearlane API
+
+FastAPI backend for the Clearlane demo platform.
+
+## LLM assist (optional)
+
+When `OPENAI_API_KEY` is set (see `OPENAI_MODEL`, default `gpt-4o-mini`):
+
+| Endpoint | Purpose |
+|----------|---------|
+| `POST /v1/jobs/assist/structure` | NL → structured job |
+| `POST /v1/assist/profile-refine` | Refine candidate text |
+| `POST /v1/assist/profile-draft` | Candidate profile from free-text prompt |
+| `POST /v1/assist/organization-profile` | Employer org blurb from notes |
+| `GET /v1/discover/jobs` and `GET /v1/discover/jobs/{id}` | Batch **Why** interpretive summaries from grounded factors |
+
+If the key is missing or a call fails, assists and Why summaries fall back to heuristics / templates (`usedLiveLlm: false` or Why `kind: heuristic`).
+
+## Configuration
+
+Copy `.env.example` to `.env` in this directory (or set variables in your process / Docker). See the root `README.md` for database and vector settings.

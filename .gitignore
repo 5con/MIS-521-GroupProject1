@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+services/api/.env
+apps/web/.env
+services/api/bmad.db
+services/api/bmad.db-shm
+services/api/bmad.db-wal
+*.log
