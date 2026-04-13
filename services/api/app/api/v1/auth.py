@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
-from app.deps import get_current_user, get_correlation_id, require_user, verify_csrf
+from app.deps import get_current_user
 from app.domain.serializers import user_payload
 from app.domain.services import ensure_subscription
 from app.models import CandidateProfile, Organization, SessionModel, User
@@ -115,15 +115,14 @@ def login(
 @router.post("/logout")
 def logout(
     response: Response,
-    user: User = Depends(verify_csrf),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user),
 ) -> dict:
-    sessions = db.scalars(
-        select(SessionModel).where(SessionModel.user_id == user.id)
-    ).all()
-    for session in sessions:
-        db.delete(session)
-    db.commit()
+    # Idempotent: no CSRF (SameSite=Lax + low impact). Handles double-submit and races
+    # after the session row is already gone.
+    if user:
+        db.execute(delete(SessionModel).where(SessionModel.user_id == user.id))
+        db.commit()
     response.delete_cookie(settings.session_cookie_name)
     return {"data": {"ok": True}}
 

@@ -626,6 +626,50 @@ textarea {
   border: 1px solid var(--border);
 }
 
+.help-prose {
+  margin: 0;
+  color: var(--text-soft);
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+
+.help-prose + .help-prose {
+  margin-top: 12px;
+}
+
+.help-inline-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+
+.help-inline-nav a {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.help-inline-nav a:hover {
+  text-decoration: underline;
+}
+
+.help-role-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: 0.9rem;
+  color: var(--text-soft);
+  line-height: 1.5;
+}
+
+.help-role-note strong {
+  color: var(--text);
+}
+
 .why-narrative-block {
   margin-top: 10px;
 }

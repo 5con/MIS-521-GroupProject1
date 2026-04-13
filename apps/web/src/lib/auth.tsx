@@ -5,9 +5,42 @@ import {
   useContext,
   useMemo,
 } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
 
 import { apiFetch, writeCsrfToken } from './api'
+
+const PROTECTED_QUERY_ROOTS = new Set([
+  'saved-searches',
+  'notifications',
+  'applications',
+  'employer-jobs',
+  'job-record',
+  'job-applications',
+  'job-detail',
+  'my-disputes',
+  'ops-dashboard',
+  'ops-disputes',
+  'ops-config',
+  'ops-lineage',
+  'billing-overview',
+  'api-keys',
+  'sample-events',
+])
+
+function clearSessionCaches(queryClient: QueryClient) {
+  queryClient.removeQueries({
+    predicate: (q) => {
+      const root = q.queryKey[0]
+      return typeof root === 'string' && PROTECTED_QUERY_ROOTS.has(root)
+    },
+  })
+  queryClient.invalidateQueries({ queryKey: ['discover'] })
+}
 import type { SessionUser } from './types'
 
 type AuthContextValue = {
@@ -73,7 +106,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     onSuccess: () => {
       writeCsrfToken(undefined)
       queryClient.setQueryData(['session'], null)
-      queryClient.invalidateQueries()
+      clearSessionCaches(queryClient)
     },
   })
 

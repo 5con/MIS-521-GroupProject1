@@ -4,9 +4,15 @@ export function cx(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(' ')
 }
 
-export function Section({ title, eyebrow, action, children }: PropsWithChildren<{ title: string; eyebrow?: string; action?: ReactNode }>) {
+export function Section({
+  title,
+  eyebrow,
+  action,
+  id,
+  children,
+}: PropsWithChildren<{ title: string; eyebrow?: string; action?: ReactNode; id?: string }>) {
   return (
-    <section className="section-card">
+    <section id={id} className="section-card">
       <div className="section-head">
         <div>
           {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}

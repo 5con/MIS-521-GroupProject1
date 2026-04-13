@@ -430,7 +430,6 @@ function DiscoverPage({ user }: { user: SessionUser | null }) {
               <div>
                 <div className="chip-row">
                   <Chip tone={item.placement === 'sponsored' ? 'sponsored' : 'default'}>{item.placement === 'sponsored' ? 'Sponsored' : 'Organic'}</Chip>
-                  {item.clusterId != null ? <Chip tone="accent">Cluster {item.clusterId}</Chip> : null}
                   {item.myApplicationStatus && item.myApplicationStatus !== 'not_applied' ? (
                     <Chip tone="status">{applicationStatusLabel(item.myApplicationStatus)}</Chip>
                   ) : null}
@@ -494,7 +493,11 @@ function JobDetailPage({ user }: { user: SessionUser | null }) {
   const [showApply, setShowApply] = useState(false)
   const [showMismatch, setShowMismatch] = useState(false)
   const [mismatchSummary, setMismatchSummary] = useState('')
-  const detail = useQuery({ queryKey: ['job-detail', jobId, user?.id, user?.aiMode], queryFn: () => apiFetch<DiscoverItem>(`/discover/jobs/${jobId}`), enabled: Boolean(jobId) })
+  const detail = useQuery({
+    queryKey: ['job-detail', jobId, user?.id, user?.aiMode],
+    queryFn: () => apiFetch<DiscoverItem>(`/discover/jobs/${jobId}`),
+    enabled: Boolean(jobId),
+  })
   const applyMutation = useMutation({
     mutationFn: () => apiFetch<ApplicationRecord>('/applications', { method: 'POST', body: JSON.stringify({ jobId, coverNote, sourceLabel: detail.data?.placement || 'organic' }) }),
     onSuccess: () => {
@@ -507,8 +510,25 @@ function JobDetailPage({ user }: { user: SessionUser | null }) {
   })
   const disputeMutation = useMutation({ mutationFn: () => apiFetch<DisputeRecord>('/disputes', { method: 'POST', body: JSON.stringify({ jobId, retrievalRecordId: detail.data?.retrievalRecordId, category: 'wrong_explanation', summary: mismatchSummary, context: { correlationId: detail.data?.correlationId, why: detail.data?.why.factors } }) }), onSuccess: () => { setShowMismatch(false); setMismatchSummary('') } })
 
-  if (!detail.data) {
+  if (detail.isPending) {
     return <div className="loading-card">Loading role…</div>
+  }
+  if (detail.isError) {
+    const message = detail.error instanceof ApiError ? detail.error.message : 'Request failed'
+    return (
+      <div className="hero-panel compact-panel stack-lg">
+        <p className="eyebrow">Discovery</p>
+        <h1>Could not open this role</h1>
+        <p className="muted-copy">{message}</p>
+        <p className="muted-copy">Draft or indexing jobs return 409 until a published version is ready for matching.</p>
+        <div className="row-actions">
+          <Link to="/discover" className="hero-link hero-link-primary">Back to Discover</Link>
+        </div>
+      </div>
+    )
+  }
+  if (!detail.data) {
+    return null
   }
 
   return (
@@ -517,7 +537,6 @@ function JobDetailPage({ user }: { user: SessionUser | null }) {
         <div>
           <div className="chip-row">
             <Chip tone={detail.data.placement === 'sponsored' ? 'sponsored' : 'default'}>{detail.data.placement === 'sponsored' ? 'Sponsored' : 'Organic'}</Chip>
-            {detail.data.clusterId != null ? <Chip tone="accent">Cluster {detail.data.clusterId}</Chip> : null}
             {detail.data.myApplicationStatus ? <Chip tone="status">{applicationStatusLabel(detail.data.myApplicationStatus)}</Chip> : null}
           </div>
           <h1>{detail.data.title}</h1>
@@ -1071,61 +1090,276 @@ function SettingsPage() {
 }
 
 function HelpPage() {
+  const { user } = useAuth()
+  const roleLabel = user ? demoRoleLabel(user.role) : 'Guest'
+  const isCandidate = user?.role === 'candidate'
+  const isEmployer = user?.role === 'employer' || user?.role === 'operator'
+  const isOperator = user?.role === 'operator'
+
   return (
     <div className="stack-lg help-page">
       <section className="hero-panel compact-panel help-hero">
         <div>
-          <p className="eyebrow">Using Clearlane</p>
-          <h1>How Clearlane works</h1>
+          <p className="eyebrow">Using Clearlane · {roleLabel}</p>
+          <h1>Help center</h1>
           <p className="hero-copy">
-            Trust-first freelance marketplace: cosine-aware hybrid retrieval, embedding clusters for discovery breadth, grounded factor lists, assist-generated “why” copy when OpenAI is configured,
-            application statuses (not applied / applied / denied / accepted), employer-side AI applicant scoring for sorting only, versioned jobs, disputes, and evaluation billing.
+            Clearlane is a trust-first freelance marketplace: employers publish versioned roles, candidates discover and apply with transparent “why” signals, and operators can review disputes and tune
+            retrieval. This page summarizes how matching and AI assist work at a high level, then focuses on what <em>your</em> role can access.
           </p>
+          <nav className="help-inline-nav" aria-label="On this page">
+            <a href="#overview">Overview</a>
+            <a href="#deterministic">Deterministic scores</a>
+            <a href="#ai-layers">AI layers</a>
+            <a href="#settings-guide">Settings</a>
+            {isCandidate || !user ? <a href="#candidate">Candidate</a> : null}
+            {isEmployer ? <a href="#employer">Employer</a> : null}
+            {isOperator ? <a href="#operator">Operator</a> : null}
+            <a href="#trust-recourse">Trust & disputes</a>
+          </nav>
+          {user ? (
+            <p className="help-role-note">
+              <strong>Signed in as {user.fullName}</strong> ({roleLabel}). Nav items and routes already hide workspaces you cannot open; sections below call out guides that apply to your role.
+            </p>
+          ) : (
+            <p className="help-role-note">
+              <strong>Browsing signed out.</strong> You can still use Discover and this guide. Sign in to unlock Applications, Settings, Billing, and role-specific workspaces—content below describes what
+              each role sees once authenticated.
+            </p>
+          )}
         </div>
       </section>
 
+      <Section id="overview" title="What the application does" eyebrow="High level">
+        <p className="help-prose">
+          Clearlane connects organizations that post contract-style work with independent professionals. Jobs move through a <strong>draft → publish → indexing</strong> pipeline so the version used for
+          matching is explicit. Candidates browse <Link to="/discover">Discover</Link>, inspect fit and explanations, apply, and track status. Employers manage postings and applicants. Operators oversee
+          dispute intake and can adjust how strongly lexical, semantic, structured, and optional LLM signals influence ranking.
+        </p>
+        <p className="help-prose">
+          <strong>Billing and payments in this deployment are evaluation stubs</strong>—plans and invoices illustrate UX only; no live card or payout processing runs here.
+        </p>
+      </Section>
+
       <div className="help-columns">
-        <Section title="Sign-in & roles" eyebrow="Start here">
+        <Section id="deterministic" title="Deterministic matching" eyebrow="Always defined">
+          <p className="help-prose">
+            Every ranked card starts from a <strong>deterministic</strong> score: reproducible math on text and structured fields, without asking a generative model to “decide” fit. The API stores this as{' '}
+            <code className="help-code">deterministicOrganic</code> (and uses it as the base for blends described in the next section).
+          </p>
           <ul className="help-list">
-            <li><strong>Home sign-in</strong> — Quick-fill cards cover candidates (Jordan, Alex, Sam), employer Morgan, and operator Riley. Default seeded password is <code className="help-code">demo1234</code> unless overridden in API env.</li>
-            <li><strong>Extra fixture users</strong> — Taylor and Casey are seeded candidates; Dana, Chris, and Jamie are employers at other orgs (see README). Use manual email entry to sign in as them.</li>
-            <li><strong>Candidate</strong> — Discover, apply, file mismatches, tune profile and AI mode in Settings.</li>
-            <li><strong>Employer</strong> — NL → structured job drafts, publish/indexing, applicants with deterministic + AI assist scores (sort/filter only), accept/deny workflow.</li>
-            <li><strong>Operator</strong> — Dispute queue, lineage, matching config weights.</li>
+            <li>
+              <strong>Lexical overlap</strong> — Job title, summary, skills, and requirements are tokenized and compared to your search keywords and/or candidate profile (headline, summary, skills,
+              preferred roles). More shared weighted tokens → higher lexical contribution.
+            </li>
+            <li>
+              <strong>Structured fit</strong> — Location alignment (including remote-friendly checks) and whether your stated rate range overlaps the posted compensation band add a separate bounded
+              component.
+            </li>
+            <li>
+              <strong>Weighted sum</strong> — Lexical, semantic (see below), and structured components are multiplied by <strong>operator-configurable weights</strong> that must sum to a sensible balance
+              in Ops. If semantic similarity is off or unavailable, lexical and structured still produce a score.
+            </li>
+            <li>
+              <strong>Placement is separate</strong> — <code className="help-code">sponsored</code> vs <code className="help-code">organic</code> placement is a label on the job, not a hidden override of
+              the organic score.
+            </li>
           </ul>
         </Section>
 
-        <Section title="Matching & Why" eyebrow="Transparency">
+        <Section title="Semantic (embedding) similarity" eyebrow="When enabled">
+          <p className="help-prose">
+            When dense retrieval is enabled on the server and you run in <strong>personalized</strong> mode with embedding consent, job versions are compared using <strong>cosine similarity</strong> on
+            embedding vectors (OpenAI embedding models when an API key is configured). That captures paraphrases and related skills that pure token overlap might miss.
+          </p>
           <ul className="help-list">
-            <li><strong>Organic vs sponsored</strong> — Placement labels stay visible; sponsored does not become organic in the data model.</li>
-            <li><strong>Grounded factors</strong> — Skill overlap, token neighbors from the query, location/rate structure, plus cosine similarity on OpenAI embeddings when <code className="help-code">OPENAI_API_KEY</code> is set.</li>
-            <li><strong>Clusters</strong> — Ready job versions are grouped with KMeans on embeddings so discovery can interleave similar roles without collapsing to one niche.</li>
-            <li><strong>LLM fit blend</strong> — For personalized candidates, a batched assist score can blend into the displayed organic score (operator tunable <code className="help-code">llmFitWeight</code>).</li>
-            <li><strong>Assist summary</strong> — With <code className="help-code">OPENAI_API_KEY</code> on the API, the interpretive paragraph under “Why am I seeing this?” is generated in batch from grounded facts; otherwise a template summary.</li>
-            <li><strong>Vector backend</strong> — <code className="help-code">VECTOR_BACKEND</code> selects the adapter name; dense vectors are computed with <code className="help-code">OPENAI_EMBEDDING_MODEL</code> (default <code className="help-code">text-embedding-3-small</code>) when a key is present.</li>
+            <li>
+              <strong>Reduced or off</strong> — Choosing <strong>AI-off directory</strong> mode, withdrawing embedding consent, disabling dense vectors in Ops, or missing server-side embedding configuration
+              moves you to lexical + structured (and clear capability messages in the UI).
+            </li>
+            <li>
+              <strong>Clusters</strong> — Ready job versions are clustered in embedding space so Discover can <strong>interleave</strong> results across themes instead of showing one tight neighborhood
+              only.
+            </li>
+            <li>
+              <strong>Employer applicant ranking</strong> — The same deterministic stack (lexical + optional dense + structured) powers the <strong>fit score</strong> you sort by in the applicant list;
+              it is labeled with factor-style reasons in the workspace.
+            </li>
           </ul>
         </Section>
+      </div>
 
-        <Section title="AI assist" eyebrow="Assist, not decide">
+      <Section id="ai-layers" title="AI assist & LLM scoring" eyebrow="Interpretation and ranking aids">
+        <p className="help-prose">
+          Generative models are used for <strong>authoring assistance</strong> and optional <strong>fit narration or numeric assists</strong>. They do <strong>not</strong> auto-apply, auto-hire, or
+          auto-reject.
+        </p>
+        <ul className="help-list">
+          <li>
+            <strong>Discover LLM fit blend (candidates, personalized only)</strong> — For signed-in candidates in personalized mode, a batch LLM can assign a <code className="help-code">llmFit</code> score
+            per job. The displayed organic score becomes{' '}
+            <code className="help-code">(1 − llmFitWeight) × deterministicOrganic + llmFitWeight × llmFit</code>, where <code className="help-code">llmFitWeight</code> is capped between 0 and 1 and is
+            edited under <strong>Ops → Matching config</strong>. If the blend weight is zero, the API key is absent, or you are not a personalized candidate, the UI shows deterministic organic only.
+          </li>
+          <li>
+            <strong>“Why am I seeing this?” narrative</strong> — Grounded factor bullets are always built from retrieval signals. When explanation mode allows it and OpenAI is configured, an interpretive
+            paragraph is generated in batch from those facts; otherwise a template summary is shown (marked as heuristic).
+          </li>
+          <li>
+            <strong>Employer applicant AI score</strong> — A separate batched LLM score (with a one-line rationale) can appear per applicant for <strong>sorting and filtering only</strong>. Accept and deny
+            remain explicit human actions. Results may be cached per job version to limit repeat calls.
+          </li>
+          <li>
+            <strong>Authoring assist</strong> — Natural-language → structured job drafts (Employer), profile draft / resume refine (candidate Settings), and organization copy assist (employer/operator
+            Settings) use the same “coach + structured payload” pattern, with heuristic fallbacks when the model is unavailable.
+          </li>
+        </ul>
+      </Section>
+
+      <Section id="settings-guide" title="Settings & AI controls" eyebrow="Step-by-step">
+        <p className="help-prose">
+          Open <Link to="/settings">Settings</Link> after sign-in. Available panels depend on role; everyone with a seat sees account-level AI toggles where applicable.
+        </p>
+        <ul className="help-list">
+          <li>
+            <strong>AI mode (candidates)</strong> — <em>Personalized discovery</em> uses your profile (and consent) for semantic ranking and optional LLM fit blend. <em>AI-off directory mode</em> keeps
+            filters and catalog browsing but avoids that personalization path—useful if you want a more “phonebook” style list.
+          </li>
+          <li>
+            <strong>Embedding consent (candidates)</strong> — Unchecking “Allow Clearlane to use my materials for personalized matching” forces a reduced personalization tier: you still get discovery, but
+            semantic similarity tied to your materials is not applied (capability copy in the UI explains the downgrade).
+          </li>
+          <li>
+            <strong>Profile assist (candidates)</strong> — Paste a short career narrative and run <strong>Generate profile draft</strong>; use <strong>Refine with assist</strong> on resume or long-form text
+            to get suggested bullets and fields. Review everything before saving—assists are drafts, not facts.
+          </li>
+          <li>
+            <strong>Organization profile (employers & operators)</strong> — Edit company summary, industry, and location; use <strong>Draft with assist</strong> on hiring notes to propose copy, then save.
+          </li>
+          <li>
+            <strong>Notifications & saved searches (candidates)</strong> — Notification feed lists state changes; saved searches capture Discover filters for quick return.
+          </li>
+          <li>
+            <strong>Export account summary</strong> — Exports a JSON snapshot of account-related data for review or portability demos.
+          </li>
+        </ul>
+      </Section>
+
+      {(isCandidate || !user) && (
+        <div className="help-columns" id="candidate">
+          <Section title="Candidate workspace" eyebrow={user ? 'Your lane' : 'After sign-in'}>
+            <ul className="help-list">
+              <li>
+                <strong>Discover</strong> — Filter by keywords, location, remote-only. Each card shows organic score (blended when LLM fit applies), placement, cluster, indexing status, application status,
+                and an expandable Why panel.
+              </li>
+              <li>
+                <strong>Job detail</strong> — Deep link from a card; same scores and Why, plus apply and mismatch intake.
+              </li>
+              <li>
+                <strong>
+                  <Link to="/applications">Applications</Link>
+                </strong>{' '}
+                — Track not applied, applied, accepted, denied, withdrawn.
+              </li>
+              <li>
+                <strong>Mismatch / dispute</strong> — File from Discover or job detail; include correlation id context so Ops can trace the retrieval record.
+              </li>
+            </ul>
+          </Section>
+          <Section title="Candidate checklist" eyebrow="Getting good matches">
+            <ul className="help-list">
+              <li>Complete profile fields that appear in deterministic scoring: skills, headline, summary, preferred roles, location, rate range.</li>
+              <li>Toggle AI mode and consent deliberately; watch capability messages if the server lacks embedding configuration.</li>
+              <li>Read factor bullets before trusting the narrative paragraph—they are the grounded spine of the explanation.</li>
+            </ul>
+          </Section>
+        </div>
+      )}
+
+      {isEmployer && (
+        <div className="help-columns" id="employer">
+          <Section title="Employer workspace" eyebrow="Posting & pipeline">
+            <ul className="help-list">
+              <li>
+                <strong>
+                  <Link to="/employer/jobs">Employer</Link>
+                </strong>{' '}
+                — Compose jobs with NL → <strong>Generate structured draft</strong>, save, publish, and <strong>queue indexing</strong>. Indexing truth surfaces draft vs match version alignment.
+              </li>
+              <li>
+                <strong>Applicants</strong> — Review deterministic fit (lexical + optional dense + structured) with factor labels. Optional <strong>AI assist score</strong> is an additional lens for sort/filter
+                only; decisions stay manual.
+              </li>
+              <li>
+                <strong>Accept / Deny</strong> — Updates application status; does not invoke hidden automation beyond status changes.
+              </li>
+            </ul>
+          </Section>
+          <Section title="Employer checklist" eyebrow="Transparent hiring UX">
+            <ul className="help-list">
+              <li>Keep job text specific—lexical scoring rewards concrete overlap with candidate profiles.</li>
+              <li>After material edits, republish and wait for indexing ready before comparing applicant fit across versions.</li>
+              <li>Treat AI assist scores as a second opinion, not a verdict; document human rationale in your own process outside the app if needed.</li>
+            </ul>
+          </Section>
+        </div>
+      )}
+
+      {isOperator && (
+        <Section id="operator" title="Operator workspace" eyebrow="Ops & config">
           <ul className="help-list">
-            <li><strong>Employer jobs</strong> — Employer → NL composer → Generate structured draft (same assist as before).</li>
-            <li><strong>Candidate profile</strong> — Settings → describe yourself → Generate profile draft; then Refine with assist on resume text.</li>
-            <li><strong>Organization</strong> — Settings → Organization profile → notes → Draft with assist → Save.</li>
+            <li>
+              <strong>
+                <Link to="/ops">Ops</Link>
+              </strong>{' '}
+              — Trust queue with dispute categories (wrong explanation, index drift, fairness concern, etc.), status transitions, JSON evidence packets, and optional lineage fetch by correlation id.
+            </li>
+            <li>
+              <strong>Matching config</strong> — Adjust lexical, semantic, and structured weights; toggle dense similarity; set LLM fit blend weight; choose explanation mode (grounded + narrative vs
+              grounded only). Changes apply to subsequent retrieval and scoring.
+            </li>
+            <li>
+              <strong>Employer tools</strong> — Operators can also open the Employer workspace for the same drafting and applicant flows as employer seats.
+            </li>
+            <li>
+              <strong>Candidate perspective (for disputes)</strong> — Candidates see blended organic scores on Discover when personalized LLM fit is active; Why panels list grounded factors plus optional
+              narrative; mismatch intakes attach correlation ids to the retrieval record you inspect in Ops.
+            </li>
           </ul>
         </Section>
+      )}
 
-        <Section title="Trust & disputes" eyebrow="Recourse">
+      <div className="help-columns">
+        <Section id="trust-recourse" title="Trust, disputes, billing" eyebrow="Recourse & limits">
           <ul className="help-list">
-            <li><strong>Mismatch</strong> — From Discover cards or job detail; correlation id travels with the intake.</li>
-            <li><strong>Ops</strong> — Review seeded disputes (open, reviewing, resolved, escalated), adjust status, inspect JSON context.</li>
-            <li><strong>Trust page</strong> — Public narrative and aggregate stats.</li>
+            <li>
+              <strong>Trust surface</strong> — The public <Link to="/trust">Trust</Link> page mirrors aggregate stats and the same narrative contract as marketing copy.
+            </li>
+            <li>
+              <strong>Billing</strong> — <Link to="/billing">Billing</Link> shows tier, mock invoices, and (for employer/operator seats) integration stubs such as API keys and sample events—none of which
+              move real money here.
+            </li>
+            <li>
+              <strong>Seeded demo</strong> — Fixture users and jobs are intentionally uneven so scores and Why copy vary; default demo password is often <code className="help-code">demo1234</code> unless
+              the API env overrides it.
+            </li>
+          </ul>
+        </Section>
+        <Section title="Quick sign-in reference" eyebrow="Demo accounts">
+          <ul className="help-list">
+            <li>
+              <strong>Home quick picks</strong> — Sample candidates (Jordan, Alex, Sam), employer Morgan, operator Riley; extra fixtures listed in the project README for manual email entry.
+            </li>
+            <li>
+              <strong>Roles recap</strong> — Candidate: Discover, Applications, Settings. Employer: Employer workspace + Settings + Billing. Operator: Ops + Employer routes + Settings + Billing.
+            </li>
           </ul>
         </Section>
       </div>
 
       <Banner
         title="Seeded data is intentionally imperfect"
-        body="Jobs span React/marketplace clusters, search/ML roles, logistics and creative outliers, plus uneven applicant coverage — so ranking and Why copy visibly vary."
+        body="Jobs span multiple embedding clusters and skill niches with uneven applicant coverage so you can see how deterministic scores, optional LLM blends, and Why copy behave—not a polished production catalog."
         tone="warning"
       />
     </div>
@@ -1206,16 +1440,31 @@ function BillingPage({ user }: { user: SessionUser | null }) {
 }
 
 function TrustPage() {
+  const { user } = useAuth()
   const howItWorks = useQuery({ queryKey: ['how-it-works'], queryFn: () => apiFetch<{ positioning: string; matching: string[]; trust: string[]; limits: string[] }>('/public/how-it-works') })
   const trustReport = useQuery({ queryKey: ['trust-report'], queryFn: () => apiFetch<{ publishedJobs: number; retrievalRecords: number; openDisputes: number; notes: string[] }>('/public/trust-report') })
+  const roleLabel = user ? demoRoleLabel(user.role) : null
 
   return (
-    <div className="stack-lg">
-      <section className="hero-panel compact-panel">
+    <div className="stack-lg help-page">
+      <section className="hero-panel compact-panel help-hero">
         <div>
-          <p className="eyebrow">Public trust narrative</p>
-          <h1>Explain enough to act, not enough to pretend perfection.</h1>
+          <p className="eyebrow">Trust & transparency</p>
+          <h1>Explain enough to act—not enough to pretend perfection.</h1>
           <p className="hero-copy">{howItWorks.data?.positioning}</p>
+          {roleLabel ? (
+            <p className="help-role-note">
+              Viewing as <strong>{roleLabel}</strong>. Role-specific tasks and data access are documented on{' '}
+              <Link to="/help">
+                <strong>Help</strong>
+              </Link>
+              ; this page stays mostly the same for every audience so the public contract does not fragment.
+            </p>
+          ) : (
+            <p className="help-role-note">
+              Signed-out visitors see the same trust story as signed-in users. <Link to="/help">Help</Link> walks through what each role can do after sign-in.
+            </p>
+          )}
         </div>
         <div className="hero-stat-grid">
           <MetricCard label="Jobs" value={trustReport.data?.publishedJobs ?? 0} />
@@ -1223,19 +1472,102 @@ function TrustPage() {
           <MetricCard label="Open disputes" value={trustReport.data?.openDisputes ?? 0} />
         </div>
       </section>
+
       <div className="grid-two">
-        <Section title="What Clearlane says publicly" eyebrow="Matching contract">
-          <ul>
-            {howItWorks.data?.matching.map((item) => <li key={item}>{item}</li>)}
+        <Section title="Public matching contract" eyebrow="From the API">
+          <ul className="help-list">
+            {howItWorks.data?.matching?.length
+              ? howItWorks.data.matching.map((item) => <li key={item}>{item}</li>)
+              : <li className="muted-copy">Loading or unavailable—see detailed sections below.</li>}
           </ul>
         </Section>
-        <Section title="Limits we keep visible" eyebrow="Honest posture">
-          <ul>
-            {howItWorks.data?.limits.map((item) => <li key={item}>{item}</li>)}
+        <Section title="Trust commitments" eyebrow="From the API">
+          <ul className="help-list">
+            {howItWorks.data?.trust?.length
+              ? howItWorks.data.trust.map((item) => <li key={item}>{item}</li>)
+              : <li className="muted-copy">Loading…</li>}
           </ul>
-          <Banner title="Sponsored never becomes organic" body="Placement labeling stays separate from stated organic fit, both in API data and in the interface." tone="warning" />
         </Section>
       </div>
+
+      <div className="grid-two">
+        <Section title="Visible limits" eyebrow="Honest posture">
+          <ul className="help-list">
+            {howItWorks.data?.limits?.length
+              ? howItWorks.data.limits.map((item) => <li key={item}>{item}</li>)
+              : <li className="muted-copy">Loading…</li>}
+          </ul>
+          {trustReport.data?.notes?.length ? (
+            <ul className="help-list" style={{ marginTop: 16 }}>
+              {trustReport.data.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
+          <Banner
+            title="Sponsored never becomes organic"
+            body="Paid placement is labeled independently from organic fit scores in both API payloads and the UI—boosting visibility does not rewrite deterministic or blended organic numbers."
+            tone="warning"
+          />
+        </Section>
+        <Section title="How deterministic scoring works" eyebrow="Reproducible core">
+          <p className="help-prose">
+            Organic fit begins with a <strong>deterministic ranker</strong>: token overlap between job text and the viewer’s profile or search query, plus structured checks (location and rate overlap).
+            Those components are weighted and summed server-side. The outcome is stable for a given job version and profile—no roll of the dice on each page load.
+          </p>
+          <p className="help-prose">
+            When personalization is fully enabled, <strong>embedding cosine similarity</strong> adds a dense signal derived from vector comparisons of job and candidate text. If embeddings are off,
+            consent is withdrawn, or the server lacks embedding configuration, the system falls back gracefully and surfaces that fact in capability metadata rather than silently pretending semantic match
+            ran.
+          </p>
+        </Section>
+      </div>
+
+      <Section title="Where AI enters—and where it stops" eyebrow="Layered assists">
+        <ul className="help-list">
+          <li>
+            <strong>Optional LLM fit blend (candidates)</strong> — For personalized sessions, a model may score how well each role fits the profile; that score is blended with deterministic organic using an
+            operator-controlled weight. It can disagree slightly with lexical overlap by design; it never auto-submits applications.
+          </li>
+          <li>
+            <strong>Interpretive “Why” copy</strong> — Narrative text is anchored to grounded factor bullets. When models are off, template copy states the limitation explicitly.
+          </li>
+          <li>
+            <strong>Employer applicant assist</strong> — A separate display score helps sort and compare applicants; hire/reject actions are always manual button clicks.
+          </li>
+          <li>
+            <strong>Authoring assist</strong> — Drafting jobs, profiles, and org blurbs is suggest-only; publishing still requires human review of structured fields.
+          </li>
+        </ul>
+      </Section>
+
+      <div className="grid-two">
+        <Section title="Versioning, indexing, and disputes" eyebrow="Traceability">
+          <p className="help-prose">
+            Jobs carry <strong>version numbers</strong> and indexing states (queued, ready, failed). Matches and retrieval records point at the <strong>match version</strong> that was ready when the score
+            was computed, while the UI can show when a newer draft exists—so “index drift” disputes have a concrete object to inspect.
+          </p>
+          <p className="help-prose">
+            Mismatch intakes retain <strong>correlation identifiers</strong> that operators can relate back to stored retrieval JSON. That is the same pattern academic and compliance reviews expect: a
+            stable id for “this specific ranking event.”
+          </p>
+        </Section>
+        <Section title="Billing & integrations (demo scope)" eyebrow="Non-production">
+          <p className="help-prose">
+            Plans, invoices, mock payment confirmation, sample webhooks, and API key creation are <strong>evaluation artifacts</strong>. They demonstrate UX and contracts but do not charge cards or call
+            production payment processors.
+          </p>
+          <p className="help-prose">
+            Treat any numeric trust counters on this page as <strong>live database aggregates for the current demo instance</strong>, not a global production SLA dashboard.
+          </p>
+        </Section>
+      </div>
+
+      <Banner
+        title="Questions about your own account?"
+        body="Use Help for role-specific walkthroughs (Discover, Applications, Employer, Ops, Settings). Operators can tune weights and explanation modes; candidates control personalization and embedding consent."
+        tone="info"
+      />
     </div>
   )
 }
